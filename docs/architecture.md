@@ -26,6 +26,9 @@ If you are interested in learning more about architecture—and especially open 
 
 ![Architecture Overview](images/architecture_overview.png)
 
+More in-depth:
+![CA_architecture](images/CA_architecture.png)
+
 
 ## Architecture Principles
 
@@ -87,3 +90,7 @@ In the view below is outlined how AI/ML technology is used for the development o
 Truth is: Most AI tools turned out to be of limited value for real trustworthy cybersecurity aspects. Human knowledge work, especially on design and security aspects is currently still vital for developing and maintaining a trustworthy Python security code analyzer!
 
 ![AI-use](images/ai_use.png)
+
+## Further Reading
+
+For the rationale and background behind **Python Code Audit (`codeaudit`)**, see the [Zenodo record](https://zenodo.org/records/24402976).

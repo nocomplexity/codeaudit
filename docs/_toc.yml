@@ -99,5 +99,6 @@ parts:
   - file: CONTRIBUTE
   - file: sponsors
   - file: license
+  - file: citing
   - file: about
 
