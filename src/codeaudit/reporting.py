@@ -22,7 +22,7 @@ import pandas as pd
 import html
 import datetime
 from importlib.resources import files
-from fileaudit.targz_check import validate_tar_gz , TarValidationError
+from fileaudit.targz_check import validate_tar_gz, TarValidationError
 
 from codeaudit import __version__
 
@@ -82,7 +82,7 @@ DEFAULT_OUTPUT_FILE = "codeaudit-report.html"
 def safe_validate_tar_gz(directory, **kwargs):
     """Safely validates a TAR.GZ archive.
 
-    Returns False if validation raises an exception. 
+    Returns False if validation raises an exception.
     validate_tar_gz gives True or raises an exception is the check fails. See fileaudit apidocs.
 
     Args:
@@ -96,6 +96,7 @@ def safe_validate_tar_gz(directory, **kwargs):
         return validate_tar_gz(directory, **kwargs)
     except Exception:
         return False
+
 
 def overview_report(directory, filename=DEFAULT_OUTPUT_FILE):
     """Generate an overview report of code complexity and security indicators.
@@ -209,10 +210,14 @@ def overview_report(directory, filename=DEFAULT_OUTPUT_FILE):
         exit(1)
     result = get_statistics(directory)
     modules = total_modules(directory)
-    df = pd.DataFrame(result)
-    df["Std-Modules"] = modules["Std-Modules"]
-    df["External-Modules"] = modules["External-Modules"]
-    overview_df = overview_count(df)
+    if result:
+        df = pd.DataFrame(result)
+        overview_df = overview_count(df)
+    else:
+        df = pd.DataFrame()  # empty dataframe
+    if modules:
+        df["Std-Modules"] = modules["Std-Modules"]
+        df["External-Modules"] = modules["External-Modules"]
     output = "<h1>" + f"Python Code Audit overview report" + "</h1><br>"
     if clean_up:
         output += f"<p>Codeaudit overview scan of package:<b> {package_name}</b></p>"
@@ -220,19 +225,22 @@ def overview_report(directory, filename=DEFAULT_OUTPUT_FILE):
     else:
         output += f"<p>Overview for the directory:<b> {directory}</b></p>"
     output += f"<h2>Summary</h2>"
-    output += overview_df.to_html(escape=True, index=False)
-    output += "<br><br>"
-    security_based_on_max_complexity = overview_df.loc[0, "Maximum_Complexity"]
-    if security_based_on_max_complexity > 40:
-        output += "<p>Based on the maximum found complexity in a source file: Security concern rate is <b>&#10060; HIGH</b>."
+    if df.empty:
+        output += "Empty Python pacakge!"
     else:
-        output += "<p>Based on the maximum found complexity in a source file: Security concern rate is <b>&#x2705; LOW</b>."
-    security_based_on_loc = overview_df.loc[0, "Number_Of_Lines"]
-    if security_based_on_loc > 2000:
-        output += "<p>Based on the total Lines of Code (LoC) : Security concern rate is <b>&#10060; HIGH</b>."
-    else:
-        output += "<p>Based on the total Lines of Code (LoC) : Security concern rate is <b>&#x2705; LOW</b>."
-    output += "<br>"
+        output += overview_df.to_html(escape=True, index=False)
+        output += "<br><br>"
+        security_based_on_max_complexity = overview_df.loc[0, "Maximum_Complexity"]
+        if security_based_on_max_complexity > 40:
+            output += "<p>Based on the maximum found complexity in a source file: Security concern rate is <b>&#10060; HIGH</b>."
+        else:
+            output += "<p>Based on the maximum found complexity in a source file: Security concern rate is <b>&#x2705; LOW</b>."
+        security_based_on_loc = overview_df.loc[0, "Number_Of_Lines"]
+        if security_based_on_loc > 2000:
+            output += "<p>Based on the total Lines of Code (LoC) : Security concern rate is <b>&#10060; HIGH</b>."
+        else:
+            output += "<p>Based on the total Lines of Code (LoC) : Security concern rate is <b>&#x2705; LOW</b>."
+        output += "<br>"
     ## Module overview
     modules_discovered = get_all_modules(directory)
     if clean_up:
@@ -248,19 +256,22 @@ def overview_report(directory, filename=DEFAULT_OUTPUT_FILE):
     output += df_plot.to_html(escape=True, index=False)
     output += "</details>"
     # I now want only a plot for LoC, so drop other columns from Dataframe
-    df_plot = pd.DataFrame(result)  # again make the df from the result variable
-    df_plot = df_plot.drop(columns=["FilePath"])
-    plot = multi_bar_chart(df_plot)
-    plot_html = plot.to_html()
-    output += "<br><br>"
-    output += "<h2>Visual Overview</h2>"
-    # output += extract_altair_html(plot_html)
-    output += plot_html
-    output += "<p><b>&#128172; Advice:</b></p>"
-    if advice is not None and advice != "":
-        output += advice
+    if result:
+        df_plot = pd.DataFrame(result)  # again make the df from the result variable
+        df_plot = df_plot.drop(columns=["FilePath"])
+        plot = multi_bar_chart(df_plot)
+        plot_html = plot.to_html()
+        output += "<br><br>"
+        output += "<h2>Visual Overview</h2>"
+        output += plot_html
+        output += "<p><b>&#128172; Advice:</b></p>"
+        if advice is not None and advice != "":
+            output += advice
+        else:
+            output += f'<p>&#128073; To perform a SAST scan on the source code, run:<pre><code class="language-python">codeaudit filescan {directory}</code></pre></p>'
     else:
-        output += f'<p>&#128073; To perform a SAST scan on the source code, run:<pre><code class="language-python">codeaudit filescan {directory}</code></pre></p>'
+        output += "Empty package! So nothing to show. Advice: Inspect this package. Properly this is a meta-package."
+        output += "<br><br>"
     create_htmlfile(output, filename)
 
 
@@ -396,7 +407,7 @@ def scan_report(input_path, filename=DEFAULT_OUTPUT_FILE, nosec=False):
     if file_path.is_dir():
         directory_scan_report(
             input_path, nosec_flag=nosec, filename=filename
-        )  # create a package aka directory scan report        
+        )  # create a package aka directory scan report
     elif file_path.name.endswith(".py") and is_ast_parsable(input_path):
         # create a sast file check report
         if not nosec:  # no filtering on reviewed items with markers in code
