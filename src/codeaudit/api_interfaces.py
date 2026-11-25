@@ -138,8 +138,10 @@ def filescan(input_path, nosec=False):
         output |= {"package_name": package_name}
         scan_output = _codeaudit_directory_scan(input_path, nosec_flag=nosec)
         output |= scan_output
-        return output    
-    elif file_path.name.endswith(".py") and is_ast_parsable(input_path): # check on parsable single Python file    
+        return output
+    elif file_path.name.endswith(".py") and is_ast_parsable(
+        input_path
+    ):  # check on parsable single Python file
         # do a file check
         file_information = overview_per_file(input_path)
         module_information = get_modules(input_path)  # modules per file
@@ -187,13 +189,16 @@ def filescan(input_path, nosec=False):
             try:
                 scan_output = _codeaudit_directory_scan(src_dir, nosec_flag=nosec)
                 output |= scan_output
-                # Replace the value of "imported_modules" in the nested dict
-                correct_imported_modules = package_imports(output)
-                output["module_overview"]["imported_modules"] = correct_imported_modules
-                # correct statistics for modules count in a package
-                output["statistics_overview"]["External Modules"] = len(
-                    correct_imported_modules
-                )
+                if not "Error" in output:
+                    # Replace the value of "imported_modules" in the nested dict
+                    correct_imported_modules = package_imports(output)
+                    output["module_overview"][
+                        "imported_modules"
+                    ] = correct_imported_modules
+                    # correct statistics for modules count in a package
+                    output["statistics_overview"]["External Modules"] = len(
+                        correct_imported_modules
+                    )
             finally:
                 # Cleaning up temp directory
                 tmp_handle.cleanup()  # deletes everything from temp directory
@@ -312,6 +317,7 @@ def read_input_file(filename, safe_directory="data_folder"):
     except json.JSONDecodeError as e:
         raise json.JSONDecodeError(f"Invalid JSON in file: {file_path}", e.doc, e.pos)
 
+
 def get_weakness_counts(input_file, nosec=False):
     """Count SAST weaknesses from a scan result or by scanning a file/package.
 
@@ -330,7 +336,7 @@ def get_weakness_counts(input_file, nosec=False):
 
     Raises:
         ValueError: If the scan result is invalid or contains an error.
-    """    
+    """
     # Accept an existing scan result or scan a file/package
     if isinstance(input_file, dict):
         scan_result = input_file
@@ -541,7 +547,7 @@ def get_default_validations():
 def get_weakness_counts_per_file(scanresult):
     """Creates an overview of the SAST scan: Number of weaknesses per file.
 
-    Aggregates SAST findings 
+    Aggregates SAST findings
 
     Args:
         scanresult (dict): Scan result containing "file_security_info"
@@ -549,7 +555,7 @@ def get_weakness_counts_per_file(scanresult):
 
     Returns:
         result (dict): Just number of weaknesses per file scanned
-    """    
+    """
     file_security_info = scanresult.get("file_security_info")
     if not isinstance(file_security_info, dict) or not file_security_info:
         return None
@@ -573,8 +579,8 @@ def get_weakness_counts_per_file(scanresult):
 
         records.append(
             {
-                "base_name": base_name,                                
-                "issues": len(sast_result),                
+                "base_name": base_name,
+                "issues": len(sast_result),
             }
         )
     if not records:
