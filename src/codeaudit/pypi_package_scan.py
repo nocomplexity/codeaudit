@@ -24,7 +24,7 @@ from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
 from datetime import date, datetime
-from fileaudit.targz_check import validate_tar_gz , TarValidationError
+from fileaudit.targz_check import validate_tar_gz, TarValidationError
 
 from codeaudit import __version__
 
@@ -38,7 +38,9 @@ NOCX_HEADERS = {
 
 
 def get_pypi_package_info(package_name):
-    """JSON response, needed to get download URL of sdist"""
+    """JSON response, needed to get download URL of sdist
+    So sample that directly works in a browser https://pypi.org/pypi/codeaudit/1.9.6/json to see the JSON
+    """
     url = f"https://pypi.org/pypi/{package_name}/json"
 
     try:

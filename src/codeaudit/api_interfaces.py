@@ -204,7 +204,8 @@ def filescan(input_path, nosec=False):
                 # Cleaning up temp directory
                 tmp_handle.cleanup()  # deletes everything from temp directory
             return output
-
+        else:
+            return {"Error": "No sdist on PyPI"}
     else:
         # Its not a directory nor a valid Python file:
         return {"Error": SCAN_ERROR}

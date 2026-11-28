@@ -10,7 +10,7 @@ readme = "README.md"
 dependencies = ["fire==0.7.1","pandas>=2.3","altair==6.0.0","fileaudit==0.2.5"]
 requires-python = ">=3.12"
 license = "GPL-3.0-or-later"
-keywords = ["SAST", "Python SAST", "SAST API", "Complexity Checker"]
+keywords = ["SAST", "Python SAST", "SAST API", "Complexity Checker","Application Security"]
 authors = [
   { name = "Maikel Mardjan", email = "mike@bm-support.org" },
 ]
