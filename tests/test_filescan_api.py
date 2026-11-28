@@ -128,3 +128,16 @@ def test_filescan_tar_gz_not_exist():
     result = filescan(validation_file_path)
 
     assert "Error" in result
+
+
+def test_filescan_empty_tar_gz():
+    """Check correct handling for valid tar.gz packages, that have NO python files. E.g. meta packages."""
+    current_file_directory = Path(__file__).parent
+
+    validation_file_path = (
+        current_file_directory / "validationfiles" / "dissect-3.22.tar.gz"
+    )
+
+    result = filescan(validation_file_path)
+    # The Error key is created, since the package has no python files
+    assert "Error" in result
