@@ -46,29 +46,20 @@ from codeaudit.api_helpers import _codeaudit_directory_scan_wasm
 from codeaudit.api_interfaces import get_package_source, version, package_imports
 
 # --- Environment Detection ---
-IS_PYODIDE = "pyodide" in sys.modules
+IS_PYODIDE = sys.platform == "emscripten" or "pyodide" in sys.modules
 
 
 async def get_pypi_package_info_wasm(package_name):
     url = f"https://pypi.org/pypi/{package_name}/json"
-    if IS_PYODIDE:
-        from pyodide.http import pyfetch
+    from pyodide.http import pyfetch
 
-        try:
-            response = await pyfetch(url)
-            if not response.ok:
-                return False
-            return await response.json()
-        except:
+    try:
+        response = await pyfetch(url)
+        if not response.ok:
             return False
-    else:
-        import urllib.request
-
-        try:
-            with urllib.request.urlopen(url) as response:
-                return json.loads(response.read().decode("utf-8"))
-        except:
-            return False
+        return await response.json()
+    except:
+        return False
 
 
 async def get_pypi_download_info_wasm(package_name):
@@ -101,7 +92,7 @@ async def get_package_source_wasm(url):
         tmpdir_obj = tempfile.TemporaryDirectory(prefix="codeaudit_")
         temp_dir = tmpdir_obj.name
         extract_dir = os.path.join(temp_dir, "extracted")
-        os.makedirs(extract_dir, exist_ok=True) #nosec
+        os.makedirs(extract_dir, exist_ok=True)  # nosec
 
         # Recommended Pyodide way – works reliably in MEMFS
         await response.unpack_archive(extract_dir=extract_dir, format="gztar")
@@ -151,9 +142,10 @@ async def filescan_wasm(input_path, nosec=False):
     WASM-compatible PyPI-only version of filescan function.
     Matches the behaviour of the original implementation for PyPI scans.
 
-    PYPI PACKAGE ONLY (for now)
+    PYPI PACKAGE ONLY - CORS restriction
     """
-    ca_version_info = version()
+    # ca_version_info = version()
+    ca_version_info = {"version": "wasm-version"}
     now = datetime.datetime.now()
     timestamp_str = now.strftime("%Y-%m-%d %H:%M")
     output = ca_version_info | {"generated_on": timestamp_str}
@@ -166,15 +158,7 @@ async def filescan_wasm(input_path, nosec=False):
 
         if url is not None:
             # WASM-safe
-            if IS_PYODIDE:
-                decoded_res = await get_package_source_wasm(url)
-            else:
-                source_res = get_package_source(url)
-
-                if inspect.isawaitable(source_res):
-                    decoded_res = await source_res
-                else:
-                    decoded_res = source_res
+            decoded_res = await get_package_source_wasm(url)
             # Validation
             if decoded_res is None:
                 return {
@@ -193,7 +177,7 @@ async def filescan_wasm(input_path, nosec=False):
             try:
                 scan_output = _codeaudit_directory_scan_wasm(src_dir, nosec_flag=nosec)
                 output |= scan_output
-                # Normalize optional sections before updating them.
+                # # Normalize optional sections before updating them.
                 # The WASM scanner may omit these sections for some packages.
                 module_overview = output.setdefault(
                     "module_overview",
@@ -222,68 +206,6 @@ async def filescan_wasm(input_path, nosec=False):
             return output
     # ---------------------------------------------------------
     return {"Error": "Package not found on PyPI.org."}
-
-
-# async def filescan_wasm(input_path, nosec=False):
-#     """
-#     WASM-compatible PyPI-only version of filescan function.
-#     Matches the behaviour of the original implementation for PyPI scans.
-
-#     PYPI PACKAGE ONLY (for now)
-#     """
-#     ca_version_info = version()
-#     now = datetime.datetime.now()
-#     timestamp_str = now.strftime("%Y-%m-%d %H:%M")
-#     output = ca_version_info | {"generated_on": timestamp_str}
-#     pypi_data = await get_pypi_download_info_wasm(input_path)
-
-#     if pypi_data:
-#         package_name = input_path
-#         url = pypi_data.get("download_url")
-#         release = pypi_data.get("release")
-
-#         if url is not None:
-#             # WASM-safe
-#             if IS_PYODIDE:
-#                 decoded_res = await get_package_source_wasm(url)
-#             else:
-#                 source_res = get_package_source(url)
-
-#                 if inspect.isawaitable(source_res):
-#                     decoded_res = await source_res
-#                 else:
-#                     decoded_res = source_res
-#             # Validation
-#             if decoded_res is None:
-#                 return {
-#                     "Error": f"Could not download or extract package from {url}. "
-#                     f"This may be due to browser restrictions."
-#                 }
-
-#             src_dir, tmp_handle = decoded_res
-
-#             # Match original structure EXACTLY
-#             output |= {
-#                 "package_name": package_name,
-#                 "package_release": release,
-#             }
-
-#             try:
-#                 scan_output = _codeaudit_directory_scan_wasm(src_dir, nosec_flag=nosec)
-#                 output |= scan_output
-#                 # correct statistics for imported modules and modules count
-#                 correct_imported_modules = package_imports(output)
-#                 output["module_overview"]["imported_modules"] = correct_imported_modules
-#                 output["statistics_overview"]["External Modules"] = len(
-#                     correct_imported_modules
-#                 )
-#             finally:
-#                 if tmp_handle:
-#                     tmp_handle.cleanup()
-
-#             return output
-#     # ---------------------------------------------------------
-#     return {"Error": "Package not found on PyPI.org."}
 
 
 # - END of specific HELPERS to do CA things -#
@@ -410,8 +332,17 @@ async def run_scan(event):
                 pn.Spacer(height=60),
             ]
 
-    except Exception as e:
-        status.object = f"❌ Exception(!): {str(e)}"
+    except Exception:
+        import traceback
+
+        error_details = traceback.format_exc()
+
+        print("FULL TRACEBACK:")
+        print(error_details)
+
+        status.object = "❌ Exception:\n\n" f"```text\n{error_details}\n```"
+    # except Exception as e:
+    #     status.object = f"❌ Exception(!): {str(e)}"
 
     finally:
         # --- Reset UI state ---

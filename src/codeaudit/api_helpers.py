@@ -12,6 +12,8 @@ You should have received a copy of the GNU General Public License along with thi
 Function to create nice APIs. So API helper functions.
 """
 
+from pathlib import Path
+
 from codeaudit.api_interfaces import (
     get_modules,
     get_overview,
@@ -59,9 +61,10 @@ def _codeaudit_directory_scan_wasm(input_path, nosec_flag):
 
     output = {}
     file_output = {}
+    abs_path = str(Path(input_path).resolve())
 
     try:
-        files_to_check = collect_python_source_files(input_path)
+        files_to_check = collect_python_source_files(abs_path)
     except Exception as e:
         return {"Error": f"Failed to collect Python files: {str(e)}"}
 

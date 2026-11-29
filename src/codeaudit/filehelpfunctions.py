@@ -18,7 +18,12 @@ import sys
 import warnings
 from pathlib import Path
 
-from fileaudit.python_check import validate_python
+# --- Environment Detection ---
+IS_PYODIDE = sys.platform == "emscripten" or "pyodide" in sys.modules
+
+# --- Conditional Import ---
+if not IS_PYODIDE:
+    from fileaudit.python_check import validate_python
 
 
 def read_in_source_file(file_path):
@@ -100,36 +105,29 @@ def get_filename_from_path(file_path):
 def is_ast_parsable(file_path):
     """Check whether a Python source file passes validation.
 
-    Uses the security-focused Python validation functionality provided by
-    the `fileaudit` module to check whether the file contains valid,
-    parsable Python code.
-
-    Note:
-        This function is intended for Python source files only.
-        Passing a non-Python file may raise an exception. Ensure that
-        the file has a `.py` extension before calling this function.
-
-    Args:
-        file_path (str | Path): Path to the Python source file.
-
-    Returns:
-        bool: True if the Python file passes validation
-
-    Raises:
-        Exception: If check fails. The underlying validation functionality raises
-            an exception, for example, when processing an unsupported
-            file type or invalid Python file
-
-    References:
-        https://github.com/nocomplexity/fileaudit
+    Uses ``fileaudit.validate_python`` on CPython, and ``ast.parse`` under
+    Pyodide (where ``fileaudit`` and its dependencies are unavailable).
     """
+    if IS_PYODIDE:
+        try:
+            with open(file_path, "r", encoding="utf-8") as f:
+                source = f.read()
+            with warnings.catch_warnings():
+                warnings.simplefilter("ignore", category=SyntaxWarning)
+                ast.parse(source, filename=str(file_path))
+            return True
+        except (SyntaxError, UnicodeDecodeError, ValueError) as e:
+            print(f"Python parse check failed for file:{file_path}: {e}")
+            return False
+        except OSError as e:
+            print(f"Could not read file:{file_path}: {e}")
+            return False
+        # # --- Original CPython path ---
     try:
         return bool(validate_python(Path(file_path)))
     except Exception as e:
-        print(f'Python security check failed for file:{file_path}: {e}') # Exception should not be passed silently.
+        print(f"Python security check failed for file:{file_path}: {e}")
         return False
-    
-
 
 
 def has_python_files(input_path):

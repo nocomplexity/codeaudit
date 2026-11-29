@@ -17,6 +17,12 @@ from codeaudit.pypi_package_scan import get_latest_release_date, days_since_upda
 from codeaudit.api_reporting import total_weaknesses
 from codeaudit.api_interfaces import _clean_import_list, package_imports
 
+import sys
+
+# --- Environment Detection ---
+IS_PYODIDE = sys.platform == "emscripten" or "pyodide" in sys.modules
+
+
 SAST_REPORT_CSS = """
 <style>
 .sast-report {
@@ -115,11 +121,15 @@ def create_statistics_overview(scanresult):
     version = scanresult.get("package_release", "N/A")
 
     # Note below is only for PyPi packages
-    update_date = get_latest_release_date(
-        title
-    )  # Refactor candidate - can be done more efficient since another call is now made.
-    number_days_since_last_update = days_since_update(update_date)
-    indicator_row = update_health(number_days_since_last_update)
+    # TO FIX FOR WASM 0 in below function!
+    if not IS_PYODIDE:
+        update_date = get_latest_release_date(
+            title
+        )  # Refactor candidate - can be done more efficient since another call is now made.
+        number_days_since_last_update = days_since_update(update_date)
+        indicator_row = update_health(number_days_since_last_update)
+    else:
+        indicator_row = ""
     total_weaknesses_found = total_weaknesses(scanresult)
     weaknesses_widget = weakness_count_indicator(total_weaknesses_found)
 
