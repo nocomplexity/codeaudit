@@ -16,11 +16,62 @@ from codeaudit.__about__ import __version__
 from codeaudit.pypi_package_scan import get_latest_release_date, days_since_update
 from codeaudit.api_reporting import total_weaknesses
 from codeaudit.api_interfaces import _clean_import_list, package_imports
+from datetime import datetime
 
 import sys
 
 # --- Environment Detection ---
 IS_PYODIDE = sys.platform == "emscripten" or "pyodide" in sys.modules
+
+
+async def get_pypi_package_info_wasm(package_name):
+    """Fetch package JSON metadata from PyPI using Pyodide's async fetch."""
+    from pyodide.http import pyfetch
+
+    url = f"https://pypi.org/pypi/{package_name}/json"
+    try:
+        response = await pyfetch(url)
+        if not response.ok:
+            return None
+        return await response.json()
+    except Exception:
+        return None
+
+
+async def get_latest_release_date_wasm(package_name):
+    """Get the upload date of the latest PyPI package release (WASM-safe).
+
+    Retrieves package metadata asynchronously from the PyPI JSON API and
+    returns the upload date of the source distribution (sdist) associated
+    with the latest published version.
+
+    Args:
+        package_name (str): Name of the PyPI package.
+
+    Returns:
+        date | None: Upload date of the latest source distribution, or
+            ``None`` if the package, release, or source distribution
+            cannot be found.
+    """
+    data = await get_pypi_package_info_wasm(package_name)
+    if not data:
+        return None
+
+    latest_version = data.get("info", {}).get("version")
+    if not latest_version:
+        return None
+
+    release_files = data.get("releases", {}).get(latest_version, [])
+
+    for file_info in release_files:
+        if file_info.get("packagetype") == "sdist" and file_info.get(
+            "url", ""
+        ).endswith(".tar.gz"):
+            upload_time = file_info.get("upload_time")
+            if upload_time:
+                return datetime.strptime(upload_time[:10], "%Y-%m-%d").date()
+
+    return None
 
 
 SAST_REPORT_CSS = """
@@ -104,7 +155,7 @@ def _require_panel():
         )
 
 
-def create_statistics_overview(scanresult):
+async def create_statistics_overview(scanresult):
     """
     Returns a Statistics Overview with Panel
     layout with HTML panes (4 per row).
@@ -121,15 +172,14 @@ def create_statistics_overview(scanresult):
     version = scanresult.get("package_release", "N/A")
 
     # Note below is only for PyPi packages
-    # TO FIX FOR WASM 0 in below function!
     if not IS_PYODIDE:
-        update_date = get_latest_release_date(
-            title
-        )  # Refactor candidate - can be done more efficient since another call is now made.
-        number_days_since_last_update = days_since_update(update_date)
-        indicator_row = update_health(number_days_since_last_update)
+        update_date = get_latest_release_date(title)
     else:
-        indicator_row = ""
+        update_date = await get_latest_release_date_wasm(title)
+
+    number_days_since_last_update = days_since_update(update_date)
+    indicator_row = update_health(number_days_since_last_update)
+
     total_weaknesses_found = total_weaknesses(scanresult)
     weaknesses_widget = weakness_count_indicator(total_weaknesses_found)
 
@@ -145,7 +195,7 @@ def create_statistics_overview(scanresult):
         "border-radius": "10px",
     }
 
-    # Style for header (red accent)
+    # Style for header (green accent)
     header_style = {
         "background": "#E8F5E9",
         "padding": "16px",
@@ -179,7 +229,7 @@ def create_statistics_overview(scanresult):
     # Styled Header (full width, matching row width)
     header_html = f"""
         <div>
-            Package Overview</br></br>
+            Package Overview<br><br>
             <b>{title}</b> — version <b>{version}</b>
         </div>
     """
@@ -193,6 +243,100 @@ def create_statistics_overview(scanresult):
         indicator_row,
         sizing_mode="stretch_width",
     )
+
+
+# def create_statistics_overview(scanresult):
+#     """
+#     Returns a Statistics Overview with Panel
+#     layout with HTML panes (4 per row).
+#     """
+#     pn = _require_panel()  # Panel module is needed for this function
+#     if not scanresult or not isinstance(scanresult, dict):
+#         return pn.pane.HTML("⚠️ No scan result")
+
+#     statistics = scanresult.get("statistics_overview", {})
+#     if not statistics:
+#         return pn.pane.HTML("⚠️ No statistics found")
+
+#     title = scanresult.get("package_name", "Unknown")
+#     version = scanresult.get("package_release", "N/A")
+
+#     # Note below is only for PyPi packages
+#     # TO FIX FOR WASM 0 in below function!
+#     if not IS_PYODIDE:
+#         update_date = get_latest_release_date(
+#             title
+#         )  # Refactor candidate - can be done more efficient since another call is now made.
+#         number_days_since_last_update = days_since_update(update_date)
+#         indicator_row = update_health(number_days_since_last_update)
+#     else:
+#         update_date = await get_latest_release_date_wasm(title)
+#         number_days_since_last_update = days_since_update(update_date)
+#         indicator_row = update_health(number_days_since_last_update)
+
+#     total_weaknesses_found = total_weaknesses(scanresult)
+#     weaknesses_widget = weakness_count_indicator(total_weaknesses_found)
+
+#     # Style for statistic cards
+#     custom_style = {
+#         "background": "linear-gradient(135deg, #FFF3CC, #FFF9E6)",
+#         "padding": "16px",
+#         "min-width": "180px",
+#         "font-size": "16px",
+#         "color": "black",
+#         "border": "none",
+#         "border-left": "4px solid #E69F00",
+#         "border-radius": "10px",
+#     }
+
+#     # Style for header (red accent)
+#     header_style = {
+#         "background": "#E8F5E9",
+#         "padding": "16px",
+#         "min-width": "180px",
+#         "font-size": "16px",
+#         "color": "black",
+#         "border": "none",
+#         "border-left": "4px solid #4CAF50",
+#         "border-radius": "10px",
+#         "margin-bottom": "12px",  # Nice spacing below header
+#     }
+
+#     # Create statistic panes
+#     panes = []
+#     for key, value in statistics.items():
+#         html_content = f"""
+#             <div style="text-align: center;">
+#                 {key}<br>
+#                 <span style="font-size:22px; font-weight: bold;">{value}</span>
+#             </div>
+#         """
+#         pane = pn.pane.HTML(html_content, styles=custom_style)
+#         panes.append(pane)
+
+#     # Arrange panes: 4 per row
+#     rows = []
+#     for i in range(0, len(panes), 4):
+#         row = pn.Row(*panes[i : i + 4], sizing_mode="stretch_width")
+#         rows.append(row)
+
+#     # Styled Header (full width, matching row width)
+#     header_html = f"""
+#         <div>
+#             Package Overview</br></br>
+#             <b>{title}</b> — version <b>{version}</b>
+#         </div>
+#     """
+#     header = pn.pane.HTML(header_html, styles=header_style)
+
+#     # Final layout: Header + statistic rows
+#     return pn.Column(
+#         header,
+#         *rows,
+#         weaknesses_widget,
+#         indicator_row,
+#         sizing_mode="stretch_width",
+#     )
 
 
 def update_health(days):

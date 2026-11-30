@@ -144,8 +144,7 @@ async def filescan_wasm(input_path, nosec=False):
 
     PYPI PACKAGE ONLY - CORS restriction
     """
-    # ca_version_info = version()
-    ca_version_info = {"version": "wasm-version"}
+    ca_version_info = version()
     now = datetime.datetime.now()
     timestamp_str = now.strftime("%Y-%m-%d %H:%M")
     output = ca_version_info | {"generated_on": timestamp_str}
@@ -205,7 +204,7 @@ async def filescan_wasm(input_path, nosec=False):
 
             return output
     # ---------------------------------------------------------
-    return {"Error": "Package not found on PyPI.org."}
+    return {"Error": "Package or source('sdist') not found on PyPI."}
 
 
 # - END of specific HELPERS to do CA things -#
@@ -299,7 +298,7 @@ async def run_scan(event):
             result_pane.object = result
             status.object = f"✅ Scan completed for **{package_name}**"
             # --- Update tabs ---
-            overview_content.objects = [create_statistics_overview(result)]
+            overview_content.objects = [await create_statistics_overview(result)]
 
             modules_content.objects = [
                 pn.Row(
