@@ -211,39 +211,37 @@ async def filescan_wasm(input_path, nosec=False):
 
 
 # --- UI Component Definitions ---
-text_input = pn.widgets.TextInput(
-    name="Python Package Name", placeholder="Enter PyPI package (e.g., requests)..."
+text_input = pn.ui.TextInput(
+    label="Python Package Name", placeholder="Enter PyPI package (e.g., requests)..."
 )
-nosec_switch = pn.widgets.Switch(
-    label="Honor SAST suppressions", value=True, align="center"
-)
-tooltip = pn.widgets.TooltipIcon(
+nosec_switch = pn.ui.Switch(label="Honor SAST suppressions", value=True, align="start")
+tooltip = pn.ui.TooltipIcon(
     value="Disable security markers in the code during the scan"
 )
 
-switch_with_tooltip = pn.Row(nosec_switch, tooltip, align="center")
+switch_with_tooltip = pn.ui.Row(nosec_switch, tooltip, align="start")
 
-run_button = pn.widgets.Button(name="Start Scan", button_type="primary")
-status = pn.pane.Markdown("### Ready to scan.")
-result_pane = pn.pane.JSON({}, name="JSON", sizing_mode="stretch_both", depth=-1)
-loading = pn.indicators.LoadingSpinner(
-    value=False, size=60, color="primary", bgcolor="light", name="Scanning..."
+run_button = pn.ui.Button(label="Start Scan", color="primary")
+status = pn.ui.Markdown("### Ready to scan.")
+result_pane = pn.ui.JSON({}, name="JSON", sizing_mode="stretch_both", depth=-1)
+loading = pn.ui.LoadingSpinner(
+    value=False, size=60, color="primary", bgcolor="light", label="Scanning..."
 )
 
-placeholder = pn.pane.Markdown(
+placeholder = pn.ui.Markdown(
     "*Run a scan to populate this tab.*",
     sizing_mode="stretch_width",
 )
 
-overview_content = pn.Column(placeholder)
-modules_content = pn.Column(placeholder)
-complexity_content = pn.Column(placeholder)
-weaknesses_content = pn.Column(placeholder)
-weaknesses_files_content = pn.Column(placeholder)
-weaknesses_details_content = pn.Column(placeholder)
+overview_content = pn.ui.Column(placeholder)
+modules_content = pn.ui.Column(placeholder)
+complexity_content = pn.ui.Column(placeholder)
+weaknesses_content = pn.ui.Column(placeholder)
+weaknesses_files_content = pn.ui.Column(placeholder)
+weaknesses_details_content = pn.ui.Column(placeholder)
 
 
-tabs = pn.Tabs(
+tabs = pn.ui.Tabs(
     ("Package Overview", overview_content),
     ("Used Modules", modules_content),
     ("Complexity Insights", complexity_content),
@@ -252,6 +250,7 @@ tabs = pn.Tabs(
     ("Weaknesses Details", weaknesses_details_content),
     dynamic=True,
     sizing_mode="stretch_both",
+    active=0,  # optional: set default tab index
 )
 
 # --- UI Callback ---
@@ -301,34 +300,34 @@ async def run_scan(event):
             overview_content.objects = [await create_statistics_overview(result)]
 
             modules_content.objects = [
-                pn.Row(
-                    pn.pane.Vega(module_count_barchart(result), show_actions=True),
-                    pn.pane.Vega(module_distribution_view(result), show_actions=True),
+                pn.ui.Row(
+                    pn.ui.Vega(module_count_barchart(result), show_actions=True),
+                    pn.ui.Vega(module_distribution_view(result), show_actions=True),
                 ),
                 report_used_modules(result),
-                pn.Spacer(height=60),
+                pn.ui.Spacer(height=60),
             ]
 
             complexity_content.objects = [
-                pn.pane.Vega(complexity_heatmap(result), show_actions=True),
-                pn.pane.Vega(lines_of_code_overview(result), show_actions=True),
-                pn.pane.Vega(ast_nodes_overview(result), show_actions=True),
-                pn.Spacer(height=60),
+                pn.ui.Vega(complexity_heatmap(result), show_actions=True),
+                pn.ui.Vega(lines_of_code_overview(result), show_actions=True),
+                pn.ui.Vega(ast_nodes_overview(result), show_actions=True),
+                pn.ui.Spacer(height=60),
             ]
 
             weaknesses_content.objects = [
-                pn.pane.Vega(weaknesses_overview(result), show_actions=True)
+                pn.ui.Vega(weaknesses_overview(result), show_actions=True)
             ]
 
             weaknesses_files_content.objects = [
-                pn.pane.Vega(sast_files_overview(result), show_actions=True),
-                pn.pane.Vega(weaknesses_radial_overview(result), show_actions=True),
-                pn.Spacer(height=60),
+                pn.ui.Vega(sast_files_overview(result), show_actions=True),
+                pn.ui.Vega(weaknesses_radial_overview(result), show_actions=True),
+                pn.ui.Spacer(height=60),
             ]
 
             weaknesses_details_content.objects = [
                 report_sast_results(result),
-                pn.Spacer(height=60),
+                pn.ui.Spacer(height=60),
             ]
 
     except Exception:
@@ -356,27 +355,47 @@ run_button.on_click(run_scan)
 infotext = get_info_text()
 disclaimer_text = get_disclaimer_text()
 
-scan_row = pn.Row(run_button, switch_with_tooltip)
+
 # Sidebar layout
-ca_sidebar = pn.Column(
+ca_sidebar = pn.ui.Column(
     "## Package Code Security Scan",
     text_input,
-    scan_row,
+    run_button,
+    switch_with_tooltip,
     loading,
     status,
-    pn.Spacer(height=20),
+    pn.ui.Spacer(height=20),
     infotext,
-    pn.Spacer(height=10),
+    pn.ui.Spacer(height=10),
     disclaimer_text,
 )
 
-main_pane = pn.Column(tabs, sizing_mode="stretch_both")
+theme_conf = {
+    "palette": {
+        "primary": {"main": "#D32F2F"},
+        "background": {"paper": "#f5f5f5"},  # applied to main + sidebar
+    }
+}  # A serious red for security
 
-app = pn.template.MaterialTemplate(
-    header_background="#1E2937",
+
+red_grid_css = """
+:host {
+    background-color: #ffffff;
+    background-image: 
+        linear-gradient(to right, rgba(255, 0, 0, 0.1) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(255, 0, 0, 0.1) 1px, transparent 1px);
+    background-size: 30px 30px; /* Larger cells for a less busy look */
+}
+"""
+
+main_pane = pn.ui.Column(tabs, sizing_mode="stretch_both")
+main_pane.stylesheets = [red_grid_css]
+app = pn.ui.Page(
     title="Python Security Code Audit",
     sidebar=[ca_sidebar],
+    sidebar_width=350,
     main=[main_pane],
+    theme_config=theme_conf,
 )
 
 app.servable()

@@ -18,8 +18,11 @@ import pandas as pd
 
 from collections import Counter
 from pathlib import Path
-from codeaudit.api_interfaces import get_weakness_counts
-from codeaudit.api_reporting import total_weaknesses
+from codeaudit.api_interfaces import (
+    get_weakness_counts,
+    get_weakness_counts_per_file_detailed,
+)
+
 
 def module_count_barchart(scanresult):
     """Create a bar chart showing module counts by category.
@@ -691,7 +694,7 @@ def weaknesses_overview(scanresult):
             .encode(text="msg:N")
         )
     # --- Count every validation across all files ---
-    counter = Counter(get_weakness_counts(scanresult))    
+    counter = Counter(get_weakness_counts(scanresult))
 
     if not counter:
         return (
@@ -814,19 +817,9 @@ def weaknesses_overview(scanresult):
 
 def sast_files_overview(scanresult):
     """Create a bar chart of security issues per file.
-
-    Aggregates SAST findings across files and visualizes the number of
-    security issues per file. Filenames are disambiguated using the
-    parent folder when duplicates exist.
-
-    Args:
-        scanresult (dict): Scan result containing "file_security_info"
-            with per-file SAST findings and metadata.
-
-    Returns:
-        altair.Chart: Bar chart of files with security issues, or a
-        fallback text chart if no valid data is available.
+    Only for top 50.
     """
+
     if not isinstance(scanresult, dict) or not scanresult:
         return (
             alt.Chart(pd.DataFrame({"msg": ["⚠️ No scan result"]}))
@@ -835,6 +828,7 @@ def sast_files_overview(scanresult):
         )
 
     file_security_info = scanresult.get("file_security_info")
+
     if not isinstance(file_security_info, dict) or not file_security_info:
         return (
             alt.Chart(pd.DataFrame({"msg": ["⚠️ No file security info found"]}))
@@ -842,32 +836,7 @@ def sast_files_overview(scanresult):
             .encode(text="msg:N")
         )
 
-    records = []
-    for file_info in file_security_info.values():
-        if not isinstance(file_info, dict):
-            continue
-
-        sast_result = file_info.get("sast_result")
-        if not isinstance(sast_result, dict) or not sast_result:
-            continue
-
-        filepath = file_info.get("FilePath") or file_info.get("file_name", "")
-        path_obj = Path(str(filepath))
-
-        base_name = file_info.get("FileName") or path_obj.name or "Unknown"
-        parent_folder = path_obj.parent.name if len(path_obj.parts) > 1 else None
-        if parent_folder in ("", ".", "/"):
-            parent_folder = None
-
-        records.append(
-            {
-                "base_name": base_name,
-                "parent_folder": parent_folder,
-                "full_path": str(filepath),
-                "issues": total_weaknesses(scanresult),
-                "complexity": file_info.get("Complexity_Score", 0),
-            }
-        )
+    records = get_weakness_counts_per_file_detailed(scanresult)
 
     if not records:
         return (
@@ -878,19 +847,45 @@ def sast_files_overview(scanresult):
 
     df = pd.DataFrame(records)
 
-    # --- Smart labeling for duplicates ---
-    name_counts = df.groupby("base_name")["base_name"].transform("count")
-    df["display_name"] = [
-        (
-            f"{row.parent_folder}/{row.base_name}"
-            if name_counts.iloc[i] > 1 and row.parent_folder
-            else row.base_name
-        )
-        for i, row in df.iterrows()
-    ]
+    # --- Validate and normalize data ---
+    required_columns = {"base_name", "file_path", "issues"}
 
-    # --- Sort by issue count ---
-    df = df.sort_values("issues", ascending=False).reset_index(drop=True)
+    if not required_columns.issubset(df.columns):
+        return (
+            alt.Chart(pd.DataFrame({"msg": ["⚠️ Invalid file security data"]}))
+            .mark_text(size=14)
+            .encode(text="msg:N")
+        )
+
+    df["issues"] = pd.to_numeric(df["issues"], errors="coerce").fillna(0)
+
+    df["file_path"] = df["file_path"].fillna("").astype(str)
+    df["base_name"] = df["base_name"].fillna("").astype(str)
+
+    # --- Smart labeling for duplicates ---
+    name_counts = df.groupby("base_name")["file_path"].transform("count")
+
+    df["display_name"] = df["base_name"]
+
+    duplicate_names = name_counts > 1
+
+    df.loc[duplicate_names, "display_name"] = (
+        df.loc[duplicate_names, "file_path"].apply(lambda p: str(Path(p).parent))
+        + "/"
+        + df.loc[duplicate_names, "base_name"]
+    )
+
+    # Guarantee unique labels using the complete path if necessary.
+    duplicate_labels = df["display_name"].duplicated(keep=False)
+
+    df.loc[duplicate_labels, "display_name"] = df.loc[duplicate_labels, "file_path"]
+    # --- Sort by issue count, keep top 50 files with issues > 0 ---
+    df = (
+        df[df["issues"] > 0]
+        .sort_values("issues", ascending=False)
+        .head(50)
+        .reset_index(drop=True)
+    )
 
     # --- Chart ---
     base_chart = alt.Chart(df).encode(
@@ -898,10 +893,15 @@ def sast_files_overview(scanresult):
             "display_name:N",
             sort="-x",
             title=None,
-            axis=alt.Axis(labelLimit=420, labelFontSize=12),
+            axis=alt.Axis(
+                labelLimit=420,
+                labelFontSize=12,
+            ),
         ),
         x=alt.X(
-            "issues:Q", title="Number of Security Issues", axis=alt.Axis(tickMinStep=1)
+            "issues:Q",
+            title="Number of Security Issues",
+            axis=alt.Axis(tickMinStep=1),
         ),
         color=alt.Color(
             "issues:Q",
@@ -911,22 +911,31 @@ def sast_files_overview(scanresult):
         tooltip=[
             alt.Tooltip("display_name:N", title="File"),
             alt.Tooltip("issues:Q", title="Security Issues"),
-            alt.Tooltip("complexity:Q", title="Complexity Score"),
-            alt.Tooltip("full_path:N", title="Full Path"),
+            alt.Tooltip("file_path:N", title="Full Path"),
         ],
     )
 
-    bars = base_chart.mark_bar(cornerRadiusEnd=6, size=22)
+    bars = base_chart.mark_bar(
+        cornerRadiusEnd=6,
+        size=22,
+    )
 
     labels = base_chart.mark_text(
-        align="left", baseline="middle", dx=8, fontSize=12, fontWeight="bold"
+        align="left",
+        baseline="middle",
+        dx=8,
+        fontSize=12,
+        fontWeight="bold",
     ).encode(text="issues:Q")
 
     chart = (
         (bars + labels)
         .properties(
             title=alt.TitleParams(
-                text=f"Files with Security Issues — {scanresult.get('package_name', 'Unknown Package')}",
+                text=(
+                    "Files with Security Issues — "
+                    f"{scanresult.get('package_name', 'Unknown Package')}"
+                ),
                 subtitle=f"Total files with findings: {len(df)}",
                 anchor="start",
                 fontSize=16,
@@ -937,7 +946,10 @@ def sast_files_overview(scanresult):
         )
         .configure_view(stroke=None)
         .configure_axis(
-            grid=True, gridColor="#f0f0f0", labelFontSize=12, titleFontSize=13
+            grid=True,
+            gridColor="#f0f0f0",
+            labelFontSize=12,
+            titleFontSize=13,
         )
     )
 
@@ -966,8 +978,8 @@ def weaknesses_radial_overview(scanresult):
         )
 
     # --- Count every 'validation' across all files ---
-    counter = Counter(get_weakness_counts(scanresult))    
-   
+    counter = Counter(get_weakness_counts(scanresult))
+
     if not counter:
         return (
             alt.Chart(

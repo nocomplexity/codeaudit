@@ -245,100 +245,6 @@ async def create_statistics_overview(scanresult):
     )
 
 
-# def create_statistics_overview(scanresult):
-#     """
-#     Returns a Statistics Overview with Panel
-#     layout with HTML panes (4 per row).
-#     """
-#     pn = _require_panel()  # Panel module is needed for this function
-#     if not scanresult or not isinstance(scanresult, dict):
-#         return pn.pane.HTML("⚠️ No scan result")
-
-#     statistics = scanresult.get("statistics_overview", {})
-#     if not statistics:
-#         return pn.pane.HTML("⚠️ No statistics found")
-
-#     title = scanresult.get("package_name", "Unknown")
-#     version = scanresult.get("package_release", "N/A")
-
-#     # Note below is only for PyPi packages
-#     # TO FIX FOR WASM 0 in below function!
-#     if not IS_PYODIDE:
-#         update_date = get_latest_release_date(
-#             title
-#         )  # Refactor candidate - can be done more efficient since another call is now made.
-#         number_days_since_last_update = days_since_update(update_date)
-#         indicator_row = update_health(number_days_since_last_update)
-#     else:
-#         update_date = await get_latest_release_date_wasm(title)
-#         number_days_since_last_update = days_since_update(update_date)
-#         indicator_row = update_health(number_days_since_last_update)
-
-#     total_weaknesses_found = total_weaknesses(scanresult)
-#     weaknesses_widget = weakness_count_indicator(total_weaknesses_found)
-
-#     # Style for statistic cards
-#     custom_style = {
-#         "background": "linear-gradient(135deg, #FFF3CC, #FFF9E6)",
-#         "padding": "16px",
-#         "min-width": "180px",
-#         "font-size": "16px",
-#         "color": "black",
-#         "border": "none",
-#         "border-left": "4px solid #E69F00",
-#         "border-radius": "10px",
-#     }
-
-#     # Style for header (red accent)
-#     header_style = {
-#         "background": "#E8F5E9",
-#         "padding": "16px",
-#         "min-width": "180px",
-#         "font-size": "16px",
-#         "color": "black",
-#         "border": "none",
-#         "border-left": "4px solid #4CAF50",
-#         "border-radius": "10px",
-#         "margin-bottom": "12px",  # Nice spacing below header
-#     }
-
-#     # Create statistic panes
-#     panes = []
-#     for key, value in statistics.items():
-#         html_content = f"""
-#             <div style="text-align: center;">
-#                 {key}<br>
-#                 <span style="font-size:22px; font-weight: bold;">{value}</span>
-#             </div>
-#         """
-#         pane = pn.pane.HTML(html_content, styles=custom_style)
-#         panes.append(pane)
-
-#     # Arrange panes: 4 per row
-#     rows = []
-#     for i in range(0, len(panes), 4):
-#         row = pn.Row(*panes[i : i + 4], sizing_mode="stretch_width")
-#         rows.append(row)
-
-#     # Styled Header (full width, matching row width)
-#     header_html = f"""
-#         <div>
-#             Package Overview</br></br>
-#             <b>{title}</b> — version <b>{version}</b>
-#         </div>
-#     """
-#     header = pn.pane.HTML(header_html, styles=header_style)
-
-#     # Final layout: Header + statistic rows
-#     return pn.Column(
-#         header,
-#         *rows,
-#         weaknesses_widget,
-#         indicator_row,
-#         sizing_mode="stretch_width",
-#     )
-
-
 def update_health(days):
     """Create a Panel indicator showing package update age.
 
@@ -671,5 +577,5 @@ def get_disclaimer_text():
         f"Dashboard - version {version_id}</p>"
     )
 
-    disclaimer_text = pn.pane.HTML(disclaimer)
+    disclaimer_text = pn.ui.HTML(disclaimer, styles={"font-size": "12px"})
     return disclaimer_text

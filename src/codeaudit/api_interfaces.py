@@ -590,6 +590,52 @@ def get_weakness_counts_per_file(scanresult):
     return records
 
 
+def get_weakness_counts_per_file_detailed(scanresult):
+    """Creates an overview of the SAST scan: Number of weaknesses per file.
+    With FilePath details
+
+    Aggregates SAST findings
+
+    Args:
+        scanresult (dict): Scan result containing "file_security_info"
+            with per-file SAST findings and metadata.
+
+    Returns:
+        result (dict): Just number of weaknesses per file scanned
+    """
+    file_security_info = scanresult.get("file_security_info")
+    if not isinstance(file_security_info, dict) or not file_security_info:
+        return None
+
+    records = []
+    for file_info in file_security_info.values():
+        if not isinstance(file_info, dict):
+            continue
+
+        sast_result = file_info.get("sast_result")
+        if not isinstance(sast_result, dict):
+            continue
+
+        filepath = file_info.get("FilePath") or file_info.get("file_name", "")
+        path_obj = Path(str(filepath))
+
+        base_name = file_info.get("FileName") or path_obj.name or "Unknown"
+        parent_folder = path_obj.parent.name if len(path_obj.parts) > 1 else None
+        if parent_folder in ("", ".", "/"):
+            parent_folder = None
+
+        records.append(
+            {
+                "base_name": base_name,
+                "file_path": path_obj,
+                "issues": len(sast_result),
+            }
+        )
+    if not records:
+        return None
+    return records
+
+
 def _generation_info():
     """Internal function to retrieve generation info for APIs output"""
     ca_version_info = {"name": "Python_Code_Audit", "version": __version__}
