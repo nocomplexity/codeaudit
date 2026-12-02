@@ -591,17 +591,17 @@ def get_weakness_counts_per_file(scanresult):
 
 
 def get_weakness_counts_per_file_detailed(scanresult):
-    """Creates an overview of the SAST scan: Number of weaknesses per file.
-    With FilePath details
-
-    Aggregates SAST findings
+    """Build per-file weakness records from a SAST scan result.
 
     Args:
-        scanresult (dict): Scan result containing "file_security_info"
-            with per-file SAST findings and metadata.
+        scanresult (dict): Scan result containing a ``file_security_info`` mapping.
+            Each value may include metadata such as ``FilePath``/``file_name`` and
+            ``FileName``, plus a ``sast_result`` mapping of findings for that file.
 
     Returns:
-        result (dict): Just number of weaknesses per file scanned
+        list[dict] | None: One record per scanned file, with keys ``base_name``,
+        ``file_path`` (a ``pathlib.Path``), and ``issues`` (number of findings).
+        Returns ``None`` when no file security info or no records are available.
     """
     file_security_info = scanresult.get("file_security_info")
     if not isinstance(file_security_info, dict) or not file_security_info:

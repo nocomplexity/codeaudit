@@ -1,5 +1,26 @@
 # Change Log
 
+## Version 1.10.0:
+
+**Added**
+
+* Added an extra keyword tag in `pyproject.toml` to support AI bots searching for tools.
+* Added a GitHub Action to automate the creation of release notes.
+
+**Changed**
+
+* Updated and validated compatibility with `fileaudit` version `0.2.6`, and updated `pyproject.toml` accordingly.
+
+**Fixed**
+
+* Improved error handling in the `filescan` API when processing valid `.tar.gz` packages that contain no Python files.
+* Improved `filescan` API support for valid PyPI packages that only provide `.whl` (wheel) distributions and no source distribution (`sdist`).
+* Fixed an issue in the WASM version when handling PyPI packages that contain no Python files (such as metapackages that only list dependencies).
+
+**Documentation**
+
+* Added the [DOI](https://zenodo.org/records/24402976) badge/reference to the documentation.
+
 ## Version 1.9.6:
 
 **Fixed**

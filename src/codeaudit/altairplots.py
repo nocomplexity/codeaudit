@@ -816,8 +816,14 @@ def weaknesses_overview(scanresult):
 
 
 def sast_files_overview(scanresult):
-    """Create a bar chart of security issues per file.
-    Only for top 50.
+    """Create a bar chart of security issues per file, limited to the top 50 files.
+        Args:
+            scanresult (dict): Scan result containing ``file_security_info`` and optionally
+        ``package_name``.
+
+    Returns:
+        alt.Chart: Bar chart of files with security issues, or a text chart when the
+        input is invalid or no findings are available.
     """
 
     if not isinstance(scanresult, dict) or not scanresult:
