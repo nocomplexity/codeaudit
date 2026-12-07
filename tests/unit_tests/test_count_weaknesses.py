@@ -7,7 +7,7 @@ import json
 
 from pathlib import Path
 
-from codeaudit.api_reporting import total_weaknesses
+from codeaudit.sast_reports import total_weaknesses
 
 
 def test_total_weaknesses_counts_all_findings():

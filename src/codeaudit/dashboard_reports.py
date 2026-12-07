@@ -14,7 +14,7 @@ API functions: Used for dashboard reporting (Panel / WASM) and notebooks, or to 
 
 from codeaudit.__about__ import __version__
 from codeaudit.pypi_package_scan import get_latest_release_date, days_since_update
-from codeaudit.api_reporting import total_weaknesses
+from codeaudit.sast_reports import total_weaknesses
 from codeaudit.api_interfaces import _clean_import_list, package_imports
 from datetime import datetime
 
