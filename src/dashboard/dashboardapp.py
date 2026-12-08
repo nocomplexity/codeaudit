@@ -44,6 +44,7 @@ from codeaudit.altairplots import (
 
 from codeaudit.api_helpers import _codeaudit_directory_scan_wasm
 from codeaudit.api_interfaces import get_package_source, version, package_imports
+from codeaudit.sast_reports import light_filter
 
 # --- Environment Detection ---
 IS_PYODIDE = sys.platform == "emscripten" or "pyodide" in sys.modules
