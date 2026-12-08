@@ -46,6 +46,8 @@ from codeaudit.altairplots import (
 from codeaudit.api_helpers import _codeaudit_directory_scan_wasm
 from codeaudit.api_interfaces import get_package_source, version, package_imports
 
+from codeaudit.sast_reports import light_filter
+
 # --- Environment Detection ---
 IS_PYODIDE = sys.platform == "emscripten" or "pyodide" in sys.modules
 
@@ -234,12 +236,18 @@ text_input = pn.ui.TextInput(
 )
 
 nosec_switch = pn.ui.Switch(label="Honor SAST suppressions", value=True, align="start")
+distrust_switch = pn.ui.Switch(label="Distrust mode", value=True, align="start")
 
 tooltip = pn.ui.TooltipIcon(
     value="Disable security markers in the code during the scan"
 )
 
+light_tip = pn.ui.TooltipIcon(
+    value="Disable to skip reporting of assert / pass / continue weaknesses."
+)
+
 switch_with_tooltip = pn.ui.Row(nosec_switch, tooltip, align="start")
+distrust_switch_with_tooltip = pn.ui.Row(distrust_switch, light_tip, align="start")
 
 run_button = pn.ui.Button(label="Start Scan", color="primary")
 status = pn.ui.Markdown("### Ready to scan.")
@@ -290,6 +298,12 @@ async def run_scan(event):
     else:
         respect_marker = False
 
+    # check Light switch from UI
+    if distrust_switch.value:
+        distrust_mode = True
+    else:
+        distrust_mode = False
+
     # --- UI state updates ---
     run_button.disabled = True
     loading.value = True
@@ -300,20 +314,22 @@ async def run_scan(event):
         await asyncio.sleep(0.5)
 
         # ✅ WASM-safe: no threads, no nested event loops
-        result = await filescan_wasm(package_name, respect_marker)
+        scanresult = await filescan_wasm(package_name, respect_marker)
 
         # --- Handle results ---
-        if result is None:
+        if scanresult is None:
             status.object = "❌ Error: Scan failed to return data."
 
-        elif "Error" in result:
-            status.object = f"❌ {result['Error']}"
-            result_pane.object = result
+        elif "Error" in scanresult:
+            status.object = f"❌ {scanresult['Error']}"
+            result_pane.object = scanresult
 
         else:
-            result_pane.object = result
+            result_pane.object = scanresult
             status.object = f"✅ Scan completed for **{package_name}**"
             # --- Update tabs ---
+            # check distrust swith
+            result = scanresult if distrust_mode else light_filter(scanresult)
             overview_content.objects = [await create_statistics_overview(result)]
 
             modules_content.objects = [
@@ -370,6 +386,7 @@ ca_sidebar = pn.ui.Column(
     text_input,
     run_button,
     switch_with_tooltip,
+    distrust_switch_with_tooltip,
     loading,
     status,
     pn.ui.Spacer(height=20),
