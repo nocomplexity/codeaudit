@@ -16,3 +16,8 @@ Public Interfaces module
    :undoc-members:
    :show-inheritance:
 
+
+.. automodule:: codeaudit.sast_reports
+   :members:
+   :undoc-members:
+   :show-inheritance:

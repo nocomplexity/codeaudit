@@ -1,5 +1,21 @@
 # Change Log
 
+## Version 1.11.0:
+
+**Added**
+
+* Added the `light_filter` API to filter `sast_scan` results by excluding unwanted weaknesses from reports and statistics. Now present in [WASM version](https://nocomplexity.com/codeauditapp/dashboardapp.html).
+
+**Changed**
+
+* Renamed the `api_reporting` module to `sast_reports`.
+
+
+**Documentation**
+
+* Documented `light_filter` as an output filter for reports and statistics, noting that it is not equivalent to functionality used for skipping markers in code.
+
+
 ## Version 1.10.0:
 
 **Added**
